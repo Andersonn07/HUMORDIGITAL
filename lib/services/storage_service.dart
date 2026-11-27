@@ -4,6 +4,12 @@ import '../models/mood.dart';
 import '../models/sticker.dart';
 
 class StorageService {
+  // Generic getters/setters for arbitrary keys (used by login flow)
+  Future<String?> getString(String key) async => _prefs.getString(key);
+  String? getStringSync(String key) => _prefs.getString(key);
+  Future<void> setString(String key, String value) async => await _prefs.setString(key, value);
+  Future<void> remove(String key) async => await _prefs.remove(key);
+
   static const _keyFavorites = 'favoriteJokes';
   static const _keyLikes = 'likedJokes';
   static const _keyVotes = 'jokeVotes';

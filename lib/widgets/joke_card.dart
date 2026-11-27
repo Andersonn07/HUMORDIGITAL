@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -100,12 +101,21 @@ class JokeCard extends StatelessWidget {
                             SizedBox(
                               width: 50,
                               height: 50,
-                              child: SvgPicture.string(
-                                stk.rawSvg,
-                                placeholderBuilder: (_) => const Center(
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                ),
-                              ),
+                              child: stk.isBase64Image
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.memory(
+                                        base64Decode(stk.image.split(',').last),
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 24),
+                                      ),
+                                    )
+                                  : SvgPicture.string(
+                                      stk.rawSvg,
+                                      placeholderBuilder: (_) => const Center(
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      ),
+                                    ),
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -305,12 +315,21 @@ class JokeCard extends StatelessWidget {
                     child: SizedBox(
                       width: 38,
                       height: 38,
-                      child: SvgPicture.string(
-                        rawSvgOrId.startsWith('data:image/svg+xml;utf8,')
-                            ? Uri.decodeComponent(rawSvgOrId.substring('data:image/svg+xml;utf8,'.length))
-                            : rawSvgOrId,
-                        placeholderBuilder: (_) => const Icon(Icons.sentiment_satisfied_rounded, size: 20),
-                      ),
+                      child: rawSvgOrId.startsWith('data:image/') && rawSvgOrId.contains(';base64,')
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: Image.memory(
+                                base64Decode(rawSvgOrId.split(',').last),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 16),
+                              ),
+                            )
+                          : SvgPicture.string(
+                              rawSvgOrId.startsWith('data:image/svg+xml;utf8,')
+                                  ? Uri.decodeComponent(rawSvgOrId.substring('data:image/svg+xml;utf8,'.length))
+                                  : rawSvgOrId,
+                              placeholderBuilder: (_) => const Icon(Icons.sentiment_satisfied_rounded, size: 20),
+                            ),
                     ),
                   );
                 }).toList(),
@@ -327,6 +346,7 @@ class JokeCard extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: onLike,
                   style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     foregroundColor: isLiked ? Colors.red : null,
                     side: BorderSide(
                       color: isLiked ? Colors.red : theme.dividerColor,
@@ -338,35 +358,45 @@ class JokeCard extends StatelessWidget {
                   icon: Icon(
                     isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                     color: isLiked ? Colors.red : null,
-                    size: 18,
+                    size: 16,
                   ),
                   label: Text(
                     isLiked ? 'Curtido' : 'Curtir',
-                    style: TextStyle(fontWeight: isLiked ? FontWeight.bold : FontWeight.normal),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: isLiked ? FontWeight.bold : FontWeight.normal,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 4),
 
                 IconButton(
+                  padding: const EdgeInsets.all(6),
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                   tooltip: isFavorite ? 'Remover dos favoritos' : 'Favoritar',
                   icon: Icon(
                     isFavorite ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
                     color: isFavorite ? Colors.amber.shade700 : null,
+                    size: 20,
                   ),
                   onPressed: onFavorite,
                 ),
 
                 IconButton(
+                  padding: const EdgeInsets.all(6),
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                   tooltip: 'Reagir com figurinha',
-                  icon: const Icon(Icons.add_reaction_outlined),
+                  icon: const Icon(Icons.add_reaction_outlined, size: 20),
                   onPressed: () => _openStickerPicker(context),
                 ),
 
                 const Spacer(),
 
                 IconButton(
+                  padding: const EdgeInsets.all(6),
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                   tooltip: 'Copiar piada',
-                  icon: const Icon(Icons.copy_rounded, size: 20),
+                  icon: const Icon(Icons.copy_rounded, size: 18),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: text));
                     ScaffoldMessenger.of(context).showSnackBar(

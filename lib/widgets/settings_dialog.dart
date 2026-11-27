@@ -33,19 +33,16 @@ class SettingsDialog extends StatefulWidget {
 
 class _SettingsDialogState extends State<SettingsDialog> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  late TextEditingController _groqApiKeyController;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
-    _groqApiKeyController = TextEditingController(text: widget.storage.getGroqApiKey() ?? '');
   }
 
   @override
   void dispose() {
     _tabController.dispose();
-    _groqApiKeyController.dispose();
     super.dispose();
   }
 
@@ -250,72 +247,32 @@ class _SettingsDialogState extends State<SettingsDialog> with SingleTickerProvid
                         ),
                       ),
                       const Divider(),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: Colors.deepPurple.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(Icons.bolt_rounded, color: Colors.deepPurple, size: 20),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Inteligência Artificial (Groq ⚡)',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
+                          color: const Color(0xFFFF5722).withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: Colors.deepPurple.withValues(alpha: 0.25),
+                            color: const Color(0xFFFF5722).withValues(alpha: 0.2),
                           ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
                           children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: const BoxDecoration(
-                                    color: Colors.green,
-                                    shape: BoxShape.circle,
-                                  ),
+                            const Icon(Icons.auto_awesome_rounded, color: Color(0xFFFF5722), size: 18),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                widget.language == 'en'
+                                    ? 'We use an AI API to generate and customize jokes in real time.'
+                                    : widget.language == 'es'
+                                        ? 'Usamos una API de Inteligencia Artificial para generar chistes en tiempo real.'
+                                        : 'Usamos Inteligência Artificial para gerar piadas personalizadas em tempo real.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
                                 ),
-                                const SizedBox(width: 6),
-                                const Text(
-                                  'Groq API Ativa ⚡ (Ultra-rápida)',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.green),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'Geração ultra-rápida com Llama 3.3 / GPT-OSS.',
-                              style: TextStyle(fontSize: 11, color: Colors.grey),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: _groqApiKeyController,
-                              obscureText: true,
-                              decoration: InputDecoration(
-                                labelText: 'Chave de API Groq (Opcional)',
-                                hintText: 'Deixe vazio para usar a chave padrão',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               ),
-                              onChanged: (val) {
-                                widget.storage.setGroqApiKey(val);
-                              },
                             ),
                           ],
                         ),

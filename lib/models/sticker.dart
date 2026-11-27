@@ -41,6 +41,9 @@ class Sticker {
     };
   }
 
+  bool get isBase64Image =>
+      image.startsWith('data:image/') && image.contains(';base64,');
+
   String get rawSvg {
     if (image.startsWith('data:image/svg+xml;utf8,')) {
       try {

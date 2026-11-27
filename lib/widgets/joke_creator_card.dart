@@ -390,7 +390,7 @@ class _JokeCreatorCardState extends State<JokeCreatorCard> {
 
               // 4. Category Selector (Full Width & Responsive)
               DropdownButtonFormField<String>(
-                initialValue: _selectedCategory,
+                value: _selectedCategory,
                 isExpanded: true,
                 decoration: InputDecoration(
                   labelText: _t('Categoria', 'Category', 'Categoría'),

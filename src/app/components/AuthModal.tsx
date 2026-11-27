@@ -1,8 +1,7 @@
 import { useState, FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup } from 'firebase/auth';
-import { auth, googleProvider } from '../../lib/firebase';
-import { LogIn, UserPlus, X, Mail, Lock } from 'lucide-react';
+import { supabase } from '../../lib/supabaseClient';
+import { LogIn, UserPlus, Mail, Lock, CheckCircle2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 
@@ -17,37 +16,49 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
-
-  // Simplified error messages mapping
-  const getErrorMessage = (code: string) => {
-    switch(code) {
-      case 'auth/invalid-email': return t('auth.errors.invalidEmail');
-      case 'auth/user-not-found': return t('auth.errors.userNotFound');
-      case 'auth/wrong-password': return t('auth.errors.wrongPassword');
-      case 'auth/email-already-in-use': return t('auth.errors.emailInUse');
-      case 'auth/weak-password': return t('auth.errors.weakPassword');
-      case 'auth/invalid-api-key': 
-      case 'auth/configuration-not-found':
-        return t('auth.errorConfig');
-      default: return t('auth.errors.default');
-    }
-  };
 
   const handleEmailAuth = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    setSuccessMsg('');
     setLoading(true);
 
     try {
       if (activeTab === 'login') {
-        await signInWithEmailAndPassword(auth, email, password);
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password: password,
+        });
+
+        if (signInError) throw signInError;
+        onClose();
       } else {
-        await createUserWithEmailAndPassword(auth, email, password);
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email: email.trim(),
+          password: password,
+        });
+
+        if (signUpError) throw signUpError;
+
+        if (data.session) {
+          onClose();
+        } else {
+          setSuccessMsg('Conta criada! Verifique o seu e-mail para confirmar o registo.');
+        }
       }
-      onClose(); // Automatically close on success
     } catch (err: any) {
-      setError(getErrorMessage(err.code));
+      const msg = err.message || '';
+      if (msg.includes('Invalid login credentials')) {
+        setError('E-mail ou palavra-passe incorretos.');
+      } else if (msg.includes('already registered')) {
+        setError('Este e-mail já está registado.');
+      } else if (msg.includes('Password should be at least')) {
+        setError('A palavra-passe deve ter pelo menos 6 caracteres.');
+      } else {
+        setError(msg || 'Ocorreu um erro ao autenticar.');
+      }
     } finally {
       setLoading(false);
     }
@@ -57,20 +68,23 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     setError('');
     setLoading(true);
     try {
-      await signInWithPopup(auth, googleProvider);
-      onClose();
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin,
+        },
+      });
+      if (oauthError) throw oauthError;
     } catch (err: any) {
-      // User closed popup or other error
-      setError(getErrorMessage(err.code) || t('auth.errors.googleFailed'));
-    } finally {
+      setError(err.message || 'Falha ao autenticar com o Google.');
       setLoading(false);
     }
   };
 
-  // UI Reset on close/tab change
   const handleTabChange = (val: string) => {
     setActiveTab(val);
     setError('');
+    setSuccessMsg('');
     setEmail('');
     setPassword('');
   };
@@ -78,10 +92,9 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 rounded-3xl overflow-hidden p-0 gap-0">
-        
         {/* Decorative Header Background */}
         <div className="h-32 bg-gradient-to-br from-orange-400 to-rose-500 w-full relative">
-           <div className="absolute inset-0 bg-black/10 mix-blend-overlay"></div>
+          <div className="absolute inset-0 bg-black/10 mix-blend-overlay"></div>
         </div>
 
         <div className="px-6 py-8 relative -mt-6 bg-white dark:bg-neutral-900 rounded-t-3xl">
@@ -90,8 +103,8 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
               {activeTab === 'login' ? t('auth.welcomeBack') : t('auth.register')}
             </DialogTitle>
             <DialogDescription className="text-neutral-500 dark:text-neutral-400">
-              {activeTab === 'login' 
-                ? t('auth.loginSubtitle') 
+              {activeTab === 'login'
+                ? t('auth.loginSubtitle')
                 : t('auth.registerSubtitle')}
             </DialogDescription>
           </DialogHeader>
@@ -111,7 +124,16 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 <div className="p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/30 dark:text-red-400 rounded-xl border border-red-200 dark:border-red-800 text-center">
                   {error}
                 </div>
-              )}              <div className="relative">
+              )}
+
+              {successMsg && (
+                <div className="p-3 text-sm text-green-700 bg-green-50 dark:bg-green-950/40 dark:text-green-300 rounded-xl border border-green-200 dark:border-green-800 text-center flex items-center justify-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-green-600" />
+                  {successMsg}
+                </div>
+              )}
+
+              <div className="relative">
                 <Mail className="absolute left-3 top-3 w-5 h-5 text-neutral-400" />
                 <input
                   type="email"
@@ -122,6 +144,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   className="w-full pl-10 pr-4 py-3 bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-700 rounded-xl text-neutral-900 dark:text-neutral-50 focus:ring-2 focus:ring-orange-500 focus:border-transparent outline-none transition-all duration-200"
                 />
               </div>
+
               <div className="relative">
                 <Lock className="absolute left-3 top-3 w-5 h-5 text-neutral-400" />
                 <input

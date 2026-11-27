@@ -18,8 +18,8 @@ import { Sticker } from './data/defaultStickers';
 import { StickersTab } from './components/StickersTab';
 import { Toaster } from './components/ui/sonner';
 import { useTranslation } from 'react-i18next';
-import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
-import { auth } from '../lib/firebase';
+import { supabase } from '../lib/supabaseClient';
+import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { MoodDashboard } from './components/MoodDashboard';
 import { AuthModal } from './components/AuthModal';
 import { SettingsModal, DataStats } from './components/SettingsModal';
@@ -63,12 +63,16 @@ export default function App() {
   const [jokeStickerReactions, setJokeStickerReactions] = useState<Record<string, string[]>>({});
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [user, setUser] = useState<SupabaseUser | null>(null);
 
   useEffect(() => {
-    // Firebase Auth Listener
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
+    // Supabase Auth Listener
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(session?.user ?? null);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
     });
 
     try {
@@ -117,11 +121,51 @@ export default function App() {
       } else {
         setTimeout(() => setMoodPickerOpen(true), 600);
       }
+      // Fetch piadas em tempo real do Supabase
+      const fetchSupabaseJokes = async () => {
+        const { data, error } = await supabase
+          .from('jokes')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (!error && data && data.length > 0) {
+          const mapped: UserJoke[] = data.map((j: any) => ({
+            id: j.id,
+            content: j.text,
+            category: j.category || 'geral',
+            author: j.author || 'Anónimo',
+            createdAt: new Date(j.created_at).getTime(),
+            votes: {
+              fire: j.fire_votes || 0,
+              trash: j.trash_votes || 0,
+            },
+          }));
+          setUserJokes(mapped);
+          localStorage.setItem('userJokes', JSON.stringify(mapped));
+        }
+      };
+
+      fetchSupabaseJokes();
+
+      // Escutar piadas novas e votos em Realtime pelo Supabase
+      const jokesChannel = supabase
+        .channel('public:jokes')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'jokes' },
+          () => {
+            fetchSupabaseJokes();
+          }
+        )
+        .subscribe();
     } catch (e) {
       console.warn('Could not parse stored data from localStorage:', e);
     }
 
-    return () => unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      supabase.channel('public:jokes').unsubscribe();
+    };
   }, []);
 
   const handleToggleDarkMode = () => {
@@ -263,13 +307,32 @@ export default function App() {
     setMoodPickerOpen(false);
   };
 
-  const handleJokeCreated = (joke: UserJoke) => {
+  const handleJokeCreated = async (joke: UserJoke) => {
+    // 1. Atualizar localmente de imediato (otimista)
     const newUserJokes = [joke, ...userJokes];
     setUserJokes(newUserJokes);
     localStorage.setItem('userJokes', JSON.stringify(newUserJokes));
+
+    // 2. Gravar no Supabase
+    try {
+      const { data, error } = await supabase.from('jokes').insert({
+        text: joke.content,
+        category: joke.category,
+        author: joke.author,
+        fire_votes: 0,
+        trash_votes: 0,
+      }).select().single();
+
+      if (!error && data) {
+        // Atualizar o id local com o UUID gerado pelo Supabase
+        setUserJokes(prev => prev.map(j => j.id === joke.id ? { ...j, id: data.id } : j));
+      }
+    } catch (err) {
+      console.warn('Erro ao salvar piada no Supabase:', err);
+    }
   };
 
-  const handleBattleVote = (jokeId: string, vote: 'fire' | 'trash') => {
+  const handleBattleVote = async (jokeId: string, vote: 'fire' | 'trash') => {
     const previousVote = battleVotes[jokeId];
 
     // Update user's vote state
@@ -282,12 +345,14 @@ export default function App() {
     setBattleVotes(newBattleVotes);
     localStorage.setItem('battleVotes', JSON.stringify(newBattleVotes));
 
-    // Update joke votes
+    let targetJoke: UserJoke | undefined;
+
+    // Update joke votes localmente
     const updatedJokes = userJokes.map(joke => {
       if (joke.id !== jokeId) return joke;
 
       const newVotes = { ...joke.votes };
-      
+
       // Remove previous vote if it exists
       if (previousVote === 'fire') newVotes.fire = Math.max(0, newVotes.fire - 1);
       if (previousVote === 'trash') newVotes.trash = Math.max(0, newVotes.trash - 1);
@@ -298,14 +363,31 @@ export default function App() {
         if (vote === 'trash') newVotes.trash += 1;
       }
 
-      return { ...joke, votes: newVotes };
+      const updated = { ...joke, votes: newVotes };
+      targetJoke = updated;
+      return updated;
     });
 
     setUserJokes(updatedJokes);
     localStorage.setItem('userJokes', JSON.stringify(updatedJokes));
+
+    // Sincronizar voto com o Supabase se a piada tiver ID do Supabase (UUID)
+    if (targetJoke && !jokeId.startsWith('user-')) {
+      try {
+        await supabase
+          .from('jokes')
+          .update({
+            fire_votes: targetJoke.votes.fire,
+            trash_votes: targetJoke.votes.trash,
+          })
+          .eq('id', jokeId);
+      } catch (err) {
+        console.warn('Erro ao atualizar votos no Supabase:', err);
+      }
+    }
   };
 
-  const handleDeleteJoke = (jokeId: string) => {
+  const handleDeleteJoke = async (jokeId: string) => {
     const updatedJokes = userJokes.filter(joke => joke.id !== jokeId);
     setUserJokes(updatedJokes);
     localStorage.setItem('userJokes', JSON.stringify(updatedJokes));
@@ -315,6 +397,15 @@ export default function App() {
     delete newBattleVotes[jokeId];
     setBattleVotes(newBattleVotes);
     localStorage.setItem('battleVotes', JSON.stringify(newBattleVotes));
+
+    // Apagar no Supabase
+    if (!jokeId.startsWith('user-')) {
+      try {
+        await supabase.from('jokes').delete().eq('id', jokeId);
+      } catch (err) {
+        console.warn('Erro ao deletar piada no Supabase:', err);
+      }
+    }
   };
 
   const handleStickerCreated = (sticker: Sticker) => {
@@ -471,9 +562,9 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-100 via-rose-50 to-purple-100 dark:from-neutral-950 dark:via-purple-950/20 dark:to-neutral-950 transition-colors duration-500">
       {/* Auth Modal */}
-      <AuthModal 
-        isOpen={isAuthModalOpen} 
-        onClose={() => setIsAuthModalOpen(false)} 
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
       />
 
       {/* Settings & Privacy Modal */}
@@ -495,7 +586,7 @@ export default function App() {
         onImportData={handleImportData}
         onClearData={handleClearData}
       />
-      
+
       {/* Mood Picker Modal */}
       <MoodPicker
         isOpen={moodPickerOpen}
@@ -521,18 +612,18 @@ export default function App() {
 
             <div className="flex items-center gap-2">
               <button
-                 onClick={() => user ? auth.signOut() : setIsAuthModalOpen(true)}
-                 className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-all duration-200 active:scale-95"
-                 title={user ? t('app.logout') : t('app.login')}
+                onClick={() => user ? supabase.auth.signOut() : setIsAuthModalOpen(true)}
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-all duration-200 active:scale-95"
+                title={user ? t('app.logout') : t('app.login')}
               >
-                 {user && user.photoURL ? (
-                   <img src={user.photoURL} alt="User" className="w-4 h-4 rounded-full" />
-                 ) : (
-                   <User className="w-4 h-4" />
-                 )}
-                 <span className="text-xs sm:text-sm font-medium hidden sm:inline">
-                   {user ? t('app.logout') : t('app.login')}
-                 </span>
+                {user && user.user_metadata?.avatar_url ? (
+                  <img src={user.user_metadata.avatar_url} alt="User" className="w-4 h-4 rounded-full" />
+                ) : (
+                  <User className="w-4 h-4" />
+                )}
+                <span className="text-xs sm:text-sm font-medium hidden sm:inline">
+                  {user ? (user.email?.split('@')[0] || t('app.logout')) : t('app.login')}
+                </span>
               </button>
               <CensorToggle censorMode={censorMode} onToggle={handleToggleCensor} />
               <button
@@ -582,11 +673,11 @@ export default function App() {
               </p>
             </div>
             <button
-               onClick={handleToggleCensor}
-               className="flex-shrink-0 text-xs font-medium text-red-700 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 transition-colors underline"
-             >
-               {t('censor.turnOff')}
-             </button>
+              onClick={handleToggleCensor}
+              className="flex-shrink-0 text-xs font-medium text-red-700 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 transition-colors underline"
+            >
+              {t('censor.turnOff')}
+            </button>
           </div>
         )}
 
@@ -709,6 +800,7 @@ export default function App() {
                 onCringeVote={handleCringeVote}
                 censorMode={censorMode}
                 stickerReactions={jokeStickerReactions[currentJoke.id] || []}
+                userStickers={stickers}
                 onAddStickerReaction={handleAddStickerReaction}
                 onGoToStickersTab={() => setActiveTab('stickers')}
               />
@@ -733,7 +825,7 @@ export default function App() {
           </TabsContent>
 
           <TabsContent value="dashboard">
-             <MoodDashboard />
+            <MoodDashboard />
           </TabsContent>
 
           <TabsContent value="batalha" className="space-y-6">

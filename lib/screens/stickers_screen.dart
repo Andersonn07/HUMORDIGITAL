@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -179,12 +180,21 @@ class _StickersScreenState extends State<StickersScreen> {
                                   ),
                                   Expanded(
                                     child: Center(
-                                      child: SvgPicture.string(
-                                        stk.rawSvg,
-                                        placeholderBuilder: (_) => const Center(
-                                          child: CircularProgressIndicator(strokeWidth: 2),
-                                        ),
-                                      ),
+                                      child: stk.isBase64Image
+                                          ? ClipRRect(
+                                              borderRadius: BorderRadius.circular(12),
+                                              child: Image.memory(
+                                                base64Decode(stk.image.split(',').last),
+                                                fit: BoxFit.contain,
+                                                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 36),
+                                              ),
+                                            )
+                                          : SvgPicture.string(
+                                              stk.rawSvg,
+                                              placeholderBuilder: (_) => const Center(
+                                                child: CircularProgressIndicator(strokeWidth: 2),
+                                              ),
+                                            ),
                                     ),
                                   ),
                                   const SizedBox(height: 6),

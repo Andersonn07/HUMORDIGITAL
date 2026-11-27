@@ -137,23 +137,32 @@ class _JokesScreenState extends State<JokesScreen> {
 
               // Navigation Buttons (Anterior / Aleatória / Próxima)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
                   children: [
                     Expanded(
-                      flex: 4,
-                      child: OutlinedButton.icon(
+                      child: OutlinedButton(
                         onPressed: jokes.isNotEmpty ? _prevJoke : null,
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
                         ),
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        label: const Text(
-                          'Anterior',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.arrow_back_rounded, size: 18),
+                            SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'Anterior',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -161,27 +170,38 @@ class _JokesScreenState extends State<JokesScreen> {
                     IconButton.filledTonal(
                       tooltip: 'Piada Aleatória',
                       onPressed: jokes.isNotEmpty ? _randomJoke : null,
-                      icon: const Icon(Icons.shuffle_rounded),
+                      icon: const Icon(Icons.shuffle_rounded, size: 20),
+                      padding: const EdgeInsets.all(10),
+                      constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      flex: 4,
-                      child: ElevatedButton.icon(
+                      child: ElevatedButton(
                         onPressed: jokes.isNotEmpty ? _nextJoke : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFFF5722),
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
                           elevation: 3,
                         ),
-                        icon: const Text(
-                          'Próxima',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Próxima',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            SizedBox(width: 4),
+                            Icon(Icons.arrow_forward_rounded, size: 18),
+                          ],
                         ),
-                        label: const Icon(Icons.arrow_forward_rounded),
                       ),
                     ),
                   ],

@@ -8,6 +8,7 @@ import 'screens/ranking_screen.dart';
 import 'screens/favorites_screen.dart';
 import 'screens/stickers_screen.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/login_screen.dart';
 import 'widgets/age_gate_dialog.dart';
 import 'widgets/mood_picker_dialog.dart';
 import 'widgets/settings_dialog.dart';
@@ -257,25 +258,45 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           children: [
             Image.asset(
               widget.darkMode ? 'assets/ribo-logo-dark.png' : 'assets/ribo-logo-light.png',
-              height: 32,
-              errorBuilder: (context, error, stackTrace) => const Text('🎭', style: TextStyle(fontSize: 22)),
+              height: 28,
+              errorBuilder: (context, error, stackTrace) => const Text('🎭', style: TextStyle(fontSize: 20)),
             ),
-            const SizedBox(width: 8),
-            const Text(
-              'RIBO',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19, letterSpacing: 0.5),
+            const SizedBox(width: 6),
+            const Flexible(
+              child: Text(
+                'RIBO',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: 0.5),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
         actions: [
+          // Login / Profile Button
+          IconButton(
+            tooltip: 'Conta / Iniciar Sessão',
+            icon: const Icon(Icons.account_circle_outlined, size: 22),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => LoginScreen(storage: widget.storage),
+                ),
+              );
+            },
+            padding: const EdgeInsets.all(6),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          ),
+
           // Mood Selector Button (compact emoji)
           IconButton(
             tooltip: widget.todayMood?.label ?? 'Humor de Hoje',
             icon: Text(
               widget.todayMood?.emoji ?? '😄',
-              style: const TextStyle(fontSize: 20),
+              style: const TextStyle(fontSize: 18),
             ),
             onPressed: _openMoodDialog,
+            padding: const EdgeInsets.all(6),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
           ),
 
           // Dark Mode Toggle
@@ -283,18 +304,22 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             tooltip: widget.darkMode ? 'Tema Claro' : 'Tema Escuro',
             icon: Icon(
               widget.darkMode ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-              size: 22,
+              size: 20,
             ),
             onPressed: widget.onToggleDarkMode,
+            padding: const EdgeInsets.all(6),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
           ),
 
           // Settings Button (contains Language, +18 Filter, Groq API, Backup)
           IconButton(
             tooltip: 'Configurações',
-            icon: const Icon(Icons.settings_rounded, size: 22, color: Color(0xFFFF5722)),
+            icon: const Icon(Icons.settings_rounded, size: 20, color: Color(0xFFFF5722)),
             onPressed: _openSettingsDialog,
+            padding: const EdgeInsets.all(6),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
         ],
       ),
       body: IndexedStack(
@@ -303,6 +328,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentTabIndex,
+        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
         onDestinationSelected: (idx) => setState(() => _currentTabIndex = idx),
         destinations: [
           const NavigationDestination(

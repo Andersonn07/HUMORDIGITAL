@@ -29,6 +29,7 @@ interface JokeCardProps {
   onCringeVote: (jokeId: string, vote: 'funny' | 'cringe') => void;
   censorMode?: boolean;
   stickerReactions?: string[];
+  userStickers?: Sticker[];
   onAddStickerReaction?: (jokeId: string, sticker: Sticker) => void;
   onGoToStickersTab?: () => void;
 }
@@ -49,6 +50,7 @@ export function JokeCard({
   onCringeVote,
   censorMode = true,
   stickerReactions = [],
+  userStickers = [],
   onAddStickerReaction,
   onGoToStickersTab,
 }: JokeCardProps) {
@@ -60,8 +62,8 @@ export function JokeCard({
   const userVote = userVotes[joke.id] || null;
   const isCensored = censorMode && joke.mature;
 
-  // Quick reaction stickers (top 6 from defaults)
-  const quickStickers = defaultStickers.slice(0, 6);
+  // Stickers para reação: os criados pelo utilizador aparecem PRIMEIRO, seguidos dos padrões!
+  const availableStickers = [...userStickers, ...defaultStickers];
 
   const handleSelectSticker = (stk: Sticker) => {
     if (onAddStickerReaction) {
@@ -200,15 +202,20 @@ export function JokeCard({
                 </button>
               </div>
 
-              <div className="grid grid-cols-6 gap-2 my-2">
-                {quickStickers.map((stk) => (
+              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 my-2 max-h-48 overflow-y-auto p-1">
+                {availableStickers.map((stk) => (
                   <button
                     key={stk.id}
                     onClick={() => handleSelectSticker(stk)}
-                    className="p-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 hover:bg-orange-100 dark:hover:bg-orange-950/60 border border-neutral-200 dark:border-neutral-700 hover:scale-110 active:scale-95 transition-transform flex items-center justify-center aspect-square"
+                    className="p-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 hover:bg-orange-100 dark:hover:bg-orange-950/60 border border-neutral-200 dark:border-neutral-700 hover:scale-110 active:scale-95 transition-transform flex items-center justify-center aspect-square relative group"
                     title={stk.name}
                   >
                     <img src={stk.image} alt={stk.name} className="w-full h-full object-contain filter drop-shadow-sm" />
+                    {stk.isCustom && (
+                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-orange-500 rounded-full text-[9px] text-white font-bold flex items-center justify-center" title="Sua criação">
+                        ★
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
